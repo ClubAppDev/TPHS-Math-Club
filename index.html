@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="media/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -91,6 +91,17 @@
 <ul class="trk" data-track></ul>
 </div>
 <div class="pop p-count"><span class="pl">Next up</span><b data-next-name></b><span class="big-n tnum" data-next-days></span><span class="pl tnum" data-next-when></span></div></div></div>
+<div class="xc" data-xc>
+<div class="xc-in">
+<p class="xc-lab" hidden><span class="xc-dot"></span><span data-xc-state></span></p>
+<div class="xc-3d" aria-hidden="true" data-xc-big></div>
+<h3 class="xc-name" data-xc-name></h3>
+<p class="xc-when tnum" data-xc-when></p>
+<div class="xc-cd tnum" data-xc-cd aria-hidden="true"></div>
+<p class="cd-sr" data-xc-sr></p>
+<p class="xc-then" data-xc-then></p>
+</div>
+</div>
 </div>
 </section>
 
@@ -142,5 +153,7 @@
 </footer>
 
 <script src="js/main.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="js/exam3d.js"></script>
 </body>
 </html>

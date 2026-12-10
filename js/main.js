@@ -36,7 +36,7 @@ const days = ['Mon','Tue','Wed','Thu','Fri'].map((n, i) => { const d = new Date(
 $$('[data-cal-head]').forEach(h => h.innerHTML = '<span></span>' + days.map(([n, d]) => `<span class="${+d === +today ? 'today' : ''}">${n}<b class="tnum">${d.getDate()}</b></span>`).join(''));
 $$('[data-cal-cols]').forEach(c => c.innerHTML = days.map(([n]) => `<div>${n === 'Wed' ? '<span class="ev-blk"><b>Math Club</b>Room 43</span>' : ''}</div>`).join(''));
 
-const rows = events.map(([s, e, when, t]) => { const st = D(s), en = D(e); return {t, when, st, en, past: en < today, live: st <= today && en >= today}; });
+const rows = events.map(([s, e, when, t, time]) => { const st = D(s), en = D(e); return {t, when, st, en, time, past: en < today, live: st <= today && en >= today}; });
 const nx = rows.find(r => !r.past && !r.live);
 $$('[data-track]').forEach(u => u.innerHTML = rows.map(r => `<li class="${r.past ? 'past' : r.live ? 'live' : r === nx ? 'next' : ''}"><b>${r.t}</b><span class="tnum">${r.when}</span><em>${r.past ? 'Done' : r.live ? 'In season' : r === nx ? 'Next up' : ''}</em></li>`).join(''));
 if (nx) {
@@ -44,6 +44,68 @@ if (nx) {
   $$('[data-next-name]').forEach(e => e.textContent = nx.t);
   $$('[data-next-days]').forEach(e => e.textContent = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `${n} days`);
   $$('[data-next-when]').forEach(e => e.textContent = nx.when);
+}
+
+
+
+/* ---------- exam countdown panel (homepage): picks the next exam from `events` by itself, every second ---------- */
+const xc = $('[data-xc]');
+if (xc) {
+  const short = {'California Mathematics League': 'CML', 'AMC 10 A and AMC 12 A': 'AMC', 'AMC 10 B and AMC 12 B': 'AMC', 'AIME': 'AIME', 'USAJMO and USAMO': 'USAMO', '10th Falcon Math Contest': 'FMC', 'UCSD Honors Math Contest': 'UCSD'};
+  const abbr = t => short[t] || t.split(/\s+/).filter(w => /^[A-Z0-9]/.test(w)).map(w => /^[A-Z0-9]+$/.test(w) ? w : w[0]).join('').slice(0, 6);
+  const exact = w => /[A-Za-z]+ \d{1,2}\b/.test(w); /* "Feb 5, 2027" is a real date; "Spring 2027" is a placeholder */
+  const startOf = r => { const [hh, mm] = (r.time || '00:00').split(':').map(Number); const d = new Date(r.st); d.setHours(hh, mm, 0, 0); return d; };
+  const endOf = r => { const d = new Date(r.en); d.setHours(23, 59, 59, 999); return d; };
+  const exams = rows.filter(r => r.en - r.st < 7 * 864e5); /* one-off exams, not season-long leagues */
+  const addM = (d, k) => { const r = new Date(d), day = r.getDate(); r.setDate(1); r.setMonth(r.getMonth() + k); r.setDate(Math.min(day, new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate())); return r; };
+  const units = [['mo', 'Months'], ['d', 'Days'], ['h', 'Hours'], ['m', 'Minutes'], ['s', 'Seconds']];
+  const el = k => xc.querySelector(`[data-xc-${k}]`), cd = el('cd');
+  const fullDate = d => d.toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
+  /* 3D word: one span per letter, set on a gentle arch like a varsity banner */
+  const word = w => { const n = w.length; el('big').dataset.word = w; dispatchEvent(new CustomEvent('xc-word', {detail: w})); el('big').innerHTML = [...w].map((c, i) => { const o = i - (n - 1) / 2; return `<span class="ch" data-c="${esc(c)}" style="--y:${(o * o * 0.06).toFixed(3)}em;--r:${(o * 3.2).toFixed(1)}deg">${esc(c)}</span>`; }).join(''); };
+  let shown = null, mode = '';
+  const tiles = () => { cd.innerHTML = units.map(([k, l], i) => `${i ? '<i class="xc-sep">:</i>' : ''}<span class="xc-u" data-u="${k}"><span class="xc-n"><b>0</b><b>0</b></span><small>${l}</small></span>`).join(''); };
+  const show = (r, m, now) => {
+    if (r === shown && m === mode) return;
+    shown = r; mode = m; xc.dataset.mode = m;
+    if (!r) {
+      word('GG'); el('state').textContent = 'Season complete'; el('state').parentNode.hidden = false;
+      el('name').textContent = 'That is a wrap for this season'; el('name').hidden = false; el('when').textContent = 'New contest dates are posted each spring.';
+      el('then').textContent = ''; el('sr').textContent = ''; cd.innerHTML = ''; return;
+    }
+    const next = exams[exams.indexOf(r) + 1];
+    word(abbr(r.t));
+    el('name').textContent = r.t; el('name').hidden = abbr(r.t) === r.t;
+    el('then').textContent = next ? `After that: ${next.t}, ${next.when}` : 'Last exam of the season';
+    if (m === 'live') {
+      el('state').textContent = 'Happening now'; el('state').parentNode.hidden = false; el('when').textContent = `${r.when}. Good luck, everyone!`; cd.innerHTML = ''; el('sr').textContent = '';
+    } else {
+      el('state').textContent = exact(r.when) ? '' : 'Estimated: date not announced yet'; el('state').parentNode.hidden = exact(r.when);
+      el('when').textContent = exact(r.when) ? `${fullDate(startOf(r))}${r.time ? ` at ${startOf(r).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}` : ''}` : r.when;
+      el('sr').textContent = `${r.t} starts ${exact(r.when) ? fullDate(startOf(r)) : r.when}.`;
+      tiles();
+    }
+  };
+  const tick = () => {
+    const now = new Date();
+    const live = exams.find(r => startOf(r) <= now && now <= endOf(r));
+    if (live) return show(live, 'live', now);
+    const up = exams.find(r => startOf(r) > now);
+    show(up || null, up ? 'count' : 'done', now);
+    if (!up) return;
+    const target = startOf(up);
+    let mo = 0; while (addM(now, mo + 1) <= target) mo++;
+    let sec = Math.floor((target - addM(now, mo)) / 1000);
+    const v = {mo, d: Math.floor(sec / 86400), h: Math.floor(sec % 86400 / 3600), m: Math.floor(sec % 3600 / 60), s: sec % 60};
+    units.forEach(([k]) => {
+      const box = cd.querySelector(`[data-u="${k}"] .xc-n`), str = pad(v[k]);
+      if (box.children.length !== str.length) box.innerHTML = [...str].map(c => `<b>${c}</b>`).join('');
+      [...str].forEach((c, i) => { const b = box.children[i]; if (b.textContent !== c) { b.textContent = c; if (!reduce) { b.classList.remove('roll'); void b.offsetWidth; b.classList.add('roll'); } } });
+    });
+  };
+  tick();
+  setInterval(() => { if (!document.hidden) tick(); }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 }
 
 const typers = $$('[data-type]');
@@ -125,4 +187,16 @@ if (hdr) {
   let tk = false;
   addEventListener('scroll', () => { if (tk) return; tk = true; requestAnimationFrame(() => { hdr.classList.toggle('scrolled', scrollY > 8); tk = false; }); }, {passive: true});
 }
+
+/* ---------- spotlight: when a link jumps to a section (e.g. about.html#join), flash it so the eye lands there ---------- */
+const spot = () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const el = id && document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('spot'); void el.offsetWidth;
+  setTimeout(() => el.classList.add('spot'), reduce ? 0 : 350);
+};
+addEventListener('hashchange', spot);
+if (document.readyState === 'complete') spot(); else addEventListener('load', spot);
+document.addEventListener('animationend', e => { if (e.animationName.startsWith('spot')) e.target.classList.remove('spot'); });
 })();
